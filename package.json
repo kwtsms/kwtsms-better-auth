@@ -1,0 +1,45 @@
+{
+  "name": "kwtsms-better-auth",
+  "version": "0.1.0",
+  "description": "Send Better Auth and Supabase SMS login codes through kwtSMS (Kuwait): number normalization, Kuwait-only default, resend wait, per-IP cap, EN and AR templates, test mode.",
+  "type": "module",
+  "main": "dist/index.cjs",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./better-auth": {
+      "types": "./dist/better-auth.d.ts",
+      "import": "./dist/better-auth.js",
+      "require": "./dist/better-auth.cjs"
+    },
+    "./supabase": {
+      "types": "./dist/supabase.d.ts",
+      "import": "./dist/supabase.js",
+      "require": "./dist/supabase.cjs"
+    }
+  },
+  "files": ["dist/", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx/esm --test test/core.test.ts"
+  },
+  "keywords": ["kwtsms", "sms", "otp", "better-auth", "supabase", "kuwait", "phone-number", "nextjs"],
+  "author": "kwtSMS",
+  "license": "MIT",
+  "engines": { "node": ">=18.0.0" },
+  "dependencies": { "kwtsms": "file:../kwtsms_js" },
+  "peerDependencies": { "better-auth": "^1.7.0" },
+  "peerDependenciesMeta": { "better-auth": { "optional": true } },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "tsup": "^8.5.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
