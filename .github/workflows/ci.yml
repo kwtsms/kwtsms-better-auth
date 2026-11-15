@@ -41,7 +41,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm install --no-save better-auth@${{ matrix.version }}
-      - run: npm ls better-auth
+      # 2026-11-16 00:20 +03: npm ls fails on the --no-save override (ELSPROBLEMS); print the version instead. int-better-auth
+      - run: node -p "'better-auth ' + require('./node_modules/better-auth/package.json').version"
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
