@@ -1,73 +1,131 @@
-# kwtsms-better-auth
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-header-dark.png">
+  <img alt="kwtSMS: SMS gateway for Kuwait" src=".github/assets/readme-header-light.png">
+</picture>
 
-SMS login codes for [Better Auth](https://www.better-auth.com/docs/plugins/phone-number) and Supabase Auth, delivered through [kwtSMS](https://www.kwtsms.com). Better Auth or Supabase creates and checks the code; this package only delivers it, with the guards a code-by-SMS endpoint needs.
+# better-auth-kwtsms
+
+[![CI](https://github.com/kwtsms/better-auth-kwtsms/actions/workflows/ci.yml/badge.svg)](https://github.com/kwtsms/better-auth-kwtsms/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+SMS one-time codes (OTP) for the [Better Auth](https://better-auth.com) `phoneNumber` plugin, sent through kwtSMS, the Kuwaiti SMS gateway. One config object, English and Arabic messages, test mode by default.
+
+## About kwtSMS
+
+kwtSMS is a Kuwaiti SMS gateway trusted by top businesses to deliver messages anywhere in the world, with private Sender ID, free API testing, non-expiring credits, and competitive flat-rate pricing. Secure, simple to integrate, built to last. Open a free account in under 1 minute, no paperwork or payment required. [Click here to get started](https://www.kwtsms.com/cportal/signup/)
 
 ## Install
 
 ```bash
-npm install kwtsms-better-auth
+npm install better-auth-kwtsms
 ```
 
-Set `KWTSMS_USERNAME` and `KWTSMS_PASSWORD` (API credentials, not your account mobile) and optionally `KWTSMS_SENDER_ID`.
+Requires Node.js 18 or newer and Better Auth 1.3 or newer.
 
-## Better Auth
+## Use
 
 ```ts
-import { phoneNumber } from 'better-auth/plugins';
-import { kwtsmsPhoneNumber } from 'kwtsms-better-auth/better-auth';
+import { betterAuth } from "better-auth";
+import { phoneNumber } from "better-auth/plugins";
+import { kwtsmsOTP } from "better-auth-kwtsms";
 
-phoneNumber({ ...kwtsmsPhoneNumber({ appName: 'MyApp', language: 'ar' }) });
+const sms = kwtsmsOTP({
+  username: process.env.KWTSMS_USERNAME,
+  password: process.env.KWTSMS_PASSWORD,
+  senderId: process.env.KWTSMS_SENDER_ID, // your own Sender ID, needed for live
+  live: process.env.KWTSMS_LIVE === "1",
+  appName: "Shop", // ASCII, cut to 16 characters
+});
+
+export const auth = betterAuth({
+  plugins: [phoneNumber({ ...sms, otpLength: 6, expiresIn: 300, allowedAttempts: 3 })],
+});
 ```
 
-`sendOTP` is fire-and-forget, as Better Auth recommends (awaiting it slows the request and leaks timing). So a gateway error cannot reach Better Auth: it goes to `onError` (default `console.error`, with the `ERRxxx` code, never the OTP or credentials). On serverless, wrap the send in your platform's `waitUntil` if the function can freeze early.
+`kwtsmsOTP()` returns `{ sendOTP, sendPasswordResetOTP, phoneNumberValidator }`. Better Auth makes, stores and checks the code; this package only delivers it.
 
-The validator rejects numbers the sender would refuse. It does not rewrite the stored number: ask the client for the international format (`+965XXXXXXXX`) so one phone is one account.
+- Numbers: 8-digit Kuwait local numbers, `+965`, `00965`, Arabic and Persian digits are all accepted. Anything outside `allowedCountries` (default `["965"]`) is refused, and `phoneNumberValidator` rejects it before a code is made.
+- The send starts and `sendOTP` returns at once (Better Auth advises not to await it). It never throws, so a failure cannot reveal whether a number exists.
+- Logs hold only the kwtSMS `ERR` code and a masked number, never the code or the message text.
+- Messages: `Shop: your code is 123456. Valid 5 min. Do not share it.` (English, one SMS part) and an Arabic text (one part).
 
-## Supabase (Send SMS hook)
-
-```ts
-import { supabaseSendSmsHook } from 'kwtsms-better-auth/supabase';
-export const POST = supabaseSendSmsHook({ hookSecret: process.env.SEND_SMS_HOOK_SECRET });
-```
-
-Enable the hook in the Supabase dashboard (Authentication, Hooks, Send SMS, HTTPS) and paste its secret. The signature (standardwebhooks) is verified; without a secret every request gets 401. It answers `200 {}` on success and an error JSON otherwise.
-
-## Options
+### Options
 
 | Option | Default | Meaning |
-|---|---|---|
-| `username`, `password` | env | kwtSMS API credentials |
-| `senderId` | env or `KWT-SMS` | Sender ID (use your own in production) |
-| `allowedCountries` | `['965']` | Country codes allowed; anything else is blocked (SMS pumping) |
-| `resendWaitSeconds` | `60` | Wait before the same number gets another code |
-| `maxPerIpPerHour` | `5` | Codes per IP per hour (needs the IP; auto-read from `x-forwarded-for`) |
-| `store` | `MemoryStore` | `{get, set(key, value, ttl)}`. Memory is single server only: use Redis/KV on serverless or several servers |
-| `language` | `'en'` | `'en'`, `'ar'` or `(phone) => lang` |
-| `appName` | none | `{app}` in the text; dropped if it would not fit one SMS |
-| `templates` | EN/AR built in | Your own text with `{code}` and `{app}`; refused if longer than one SMS |
-| `testMode` | `false` | Sends with `test=1` |
-| `onError` | `console.error` | `({code, message})` for every failure |
+| --- | --- | --- |
+| `username`, `password` | none | kwtSMS API credentials (not your account mobile number) |
+| `senderId` | `"KWT-SMS"` | Sender ID; the shared `KWT-SMS` is for testing only |
+| `live` | `false` | `false` = test mode (`test=1`), `true` = real delivery |
+| `appName` | `"App"` | Name shown in the message, ASCII, 16 characters max |
+| `lang` | auto | `"en"`, `"ar"`, or `(ctx) => "en" \| "ar"`. Auto picks Arabic when the `x-otp-lang` header is `ar` or `Accept-Language` starts with `ar` |
+| `allowedCountries` | `["965"]` | Country codes allowed as destinations |
+| `cooldownSeconds` | `60` | Resend cooldown per number, `0` disables. In memory, single instance only |
+| `waitUntil` | none | `(promise) => void` for serverless, see below |
+| `onError` | none | `({ code, description, phone }) => void`, phone is masked |
+| `client` | kwtSMS | Injected sender `send(mobile, message)`, for tests |
 
-## Cost
+### Rate limit (Better Auth)
 
-One code = one SMS = 1 credit in Kuwait. Both built-in templates are a single SMS (English up to 160 characters, Arabic up to 70). The resend wait, IP cap and Kuwait-only default exist so a bot cannot spend your credits.
+The cooldown is per process. On more than one instance, use Better Auth's own rate limiter too:
 
-## Test mode
+```ts
+betterAuth({
+  rateLimit: {
+    enabled: true,
+    customRules: {
+      "/phone-number/send-otp": { window: 60, max: 1 },
+      "/phone-number/request-password-reset": { window: 60, max: 1 },
+    },
+  },
+  plugins: [phoneNumber({ ...sms, allowedAttempts: 3 })],
+});
+```
 
-`testMode: true` sends with `test=1`: kwtSMS accepts the request but does not deliver it, and no credits are kept. A warning prints once at startup. Do not ship it on: users will never receive codes.
+### Serverless: waitUntil
 
-## Security notes
+Platforms can freeze the process once the response is sent, which would cut the SMS request short. Pass the platform's hook:
 
-- The library's file logging is forced off: its log would store every OTP.
-- The OTP and the password never appear in errors or console output.
-- `x-forwarded-for` is client-controlled unless your proxy sets it: pass `getIp` for a trusted source.
-- The per-number and per-IP checks are not atomic; a shared store narrows but does not remove the race. They limit abuse, they are not a replacement for CAPTCHA on public signup.
-- Phone numbers in messages are masked.
+```ts
+// Next.js
+import { after } from "next/server";
+const sms = kwtsmsOTP({ /* ... */ waitUntil: (p) => after(() => p) });
 
-## Example
+// Cloudflare Workers: build per request, with the request's ctx
+const sms = kwtsmsOTP({ /* ... */ waitUntil: (p) => ctx.waitUntil(p) });
+```
 
-`examples/nextjs/` has an App Router setup (auth instance, route handler, login page, Supabase hook route). Placeholder number: `965XXXXXXXX`.
+## Test mode and live mode
+
+By default `live` is `false`: kwtSMS accepts and queues the message (`test=1`) but does not deliver it, and the first send prints one warning. Set `live: true` to deliver. Live mode throws when `kwtsmsOTP()` runs if credentials are missing or `senderId` is the shared `KWT-SMS`.
+
+Sender ID: a private Sender ID is what recipients see as the sender. Register yours in the kwtSMS portal; for Kuwait numbers it must be approved before live delivery works. See https://www.kwtsms.com/support.html.
+
+## Arabic (العربية)
+
+يرسل هذه المكتبة رموز التحقق عبر رسائل SMS من kwtSMS لإضافة `phoneNumber` في Better Auth. اللغة تُختار تلقائيا: عربي إذا كان الترويس `x-otp-lang: ar` أو كانت `Accept-Language` تبدأ بـ `ar`، وإلا فالإنجليزية. يمكنك تثبيتها بالخيار `lang`.
+
+- الوضع الافتراضي هو وضع التجربة: الرسائل تُسجَّل ولا تصل إلى الهاتف. فعّل `live: true` للإرسال الفعلي.
+- في الوضع الفعلي يلزم اسم المرسل الخاص بحسابك، ولا يُقبل اسم المرسل التجريبي `KWT-SMS`.
+- يُقبل الرقم الكويتي من 8 أرقام، أو `+965`، أو `00965`، بالأرقام العربية أو الفارسية أو الإنجليزية.
+- للدعم: https://www.kwtsms.com/support.html
+
+## FAQ
+
+**Does it work with the email OTP or other plugins?** No, only the `phoneNumber` plugin.
+
+**Why does it not tell me when sending fails?** Better Auth should not reveal whether a number exists, and awaiting the send leaks timing. Use `onError` or the server log (ERR code and masked number).
+
+**Can I send to other countries?** Yes: `allowedCountries: ["965", "971"]`. The default is Kuwait only, so a bot cannot burn credits on foreign numbers.
+
+**Is the cooldown shared between servers?** No. Use the Better Auth `rateLimit` example above with shared storage.
+
+**Where do I find my API credentials and Sender ID?** In your kwtSMS account. Docs: https://www.kwtsms.com/api-documentation.html
+
+## Support
+
+- https://www.kwtsms.com/support.html
+- https://www.kwtsms.com/api-documentation.html
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

@@ -1,9 +1,11 @@
-node_modules/
-dist/
-*.log
+# 2026-11-15 23:58 +03: ignore list per Boss spec, task int-better-auth (Boss msg 869)
+node_modules
+dist
 .env*
 .claude/
 CLAUDE.md
 docs/
+*.log
 .remember/
 napkin.md
+*.tsbuildinfo
