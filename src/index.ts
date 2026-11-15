@@ -25,9 +25,9 @@ export interface SmsClient {
 }
 
 /** The slice of Better Auth's endpoint context that is read here (all optional). */
-export interface OtpContext {
-  request?: { headers?: { get(name: string): string | null } } | null;
-}
+// 2026-11-16 00:30 +03: better-auth 1.3 passes the Request itself, 1.4+ passes the endpoint context; accept both. int-better-auth
+type HeaderBag = { get(name: string): string | null };
+export type OtpContext = { request?: { headers?: HeaderBag } | null } | { headers?: HeaderBag };
 
 export interface KwtsmsOTPOptions {
   username?: string;
@@ -60,7 +60,7 @@ const DEFAULT_SENDER = "KWT-SMS";
 
 function defaultLang(ctx?: OtpContext): Lang {
   try {
-    const h = ctx?.request?.headers;
+    const h = ctx && "headers" in ctx ? ctx.headers : ctx && "request" in ctx ? ctx.request?.headers : undefined;
     if (!h) return "en";
     if (h.get("x-otp-lang")?.trim().toLowerCase() === "ar") return "ar";
     if (/^\s*ar/i.test(h.get("accept-language") ?? "")) return "ar";

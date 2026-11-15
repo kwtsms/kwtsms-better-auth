@@ -195,6 +195,11 @@ describe("language", () => {
     expect(await text({}, ctxWith({ "accept-language": "ar-KW,ar;q=0.9,en;q=0.5" }))).toContain("رمز التحقق");
     expect(await text({}, ctxWith({ "accept-language": "en-US,ar;q=0.5" }))).toContain("your code is");
   });
+  // 2026-11-16 00:31 +03: better-auth 1.3 passes a Request, not a context. int-better-auth
+  it("Arabic from a bare Request (better-auth 1.3)", async () => {
+    const req = new Request("https://example.com", { headers: { "x-otp-lang": "ar" } });
+    expect(await text({}, req)).toContain("رمز التحقق");
+  });
   it("lang option: fixed value or function", async () => {
     expect(await text({ lang: "ar" })).toContain("رمز التحقق");
     expect(await text({ lang: () => "ar" })).toContain("رمز التحقق");
