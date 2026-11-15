@@ -5,7 +5,7 @@
 
 # better-auth-kwtsms
 
-[![CI](https://github.com/kwtsms/better-auth-kwtsms/actions/workflows/ci.yml/badge.svg)](https://github.com/kwtsms/better-auth-kwtsms/actions/workflows/ci.yml)
+[![CI](https://github.com/kwtsms/kwtsms-better-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/kwtsms/kwtsms-better-auth/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 SMS one-time codes (OTP) for the [Better Auth](https://better-auth.com) `phoneNumber` plugin, sent through kwtSMS, the Kuwaiti SMS gateway. One config object, English and Arabic messages, test mode by default.

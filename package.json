@@ -37,7 +37,7 @@
     "kuwait",
     "authentication"
   ],
-  "homepage": "https://www.kwtsms.com",
+  "homepage": "https://github.com/kwtsms/kwtsms-better-auth#readme",
   "scripts": {
     "build": "tsup",
     "lint": "eslint .",
@@ -66,5 +66,12 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kwtsms/kwtsms-better-auth.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kwtsms/kwtsms-better-auth/issues"
   }
 }
